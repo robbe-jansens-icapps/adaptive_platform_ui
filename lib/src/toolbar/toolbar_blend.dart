@@ -236,6 +236,8 @@ class ToolbarBlend extends ChangeNotifier {
       }
     }
 
+    _handOverFromHiddenPage();
+
     if (ownerIsCovered) {
       _coveringRoute = _routeOver(owner!) ?? _coveringRoute;
       _cover.forward();
@@ -248,6 +250,20 @@ class ToolbarBlend extends ChangeNotifier {
     // a pop lands here, mostly with nothing new to show.
     if (_showsWhatItDid()) return;
     _notify();
+  }
+
+  /// A blend that follows a page's own transition stops with that page's
+  /// tickers: a page popped or pushed in a tab that goes out of sight would
+  /// keep its controls halfway faded over the next tab for good. Once the
+  /// page is out of sight, the blend carries on as a crossfade to the owner.
+  void _handOverFromHiddenPage() {
+    final driver = _driver;
+    if (driver == null || identical(driver, _swap) || _gestureBlend) return;
+    final moving = _entry(_upperId);
+    if (moving == null || moving.visible || moving.id == _ownerId) return;
+    _swap.value = 0;
+    _startBlend(_swap, upper: owner, lower: moving);
+    _swap.forward();
   }
 
   ToolbarEntry? _shownUpper;

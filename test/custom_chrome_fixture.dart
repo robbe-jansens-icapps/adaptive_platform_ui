@@ -46,11 +46,17 @@ abstract final class TestChrome {
       color: const Color(0xFF202020),
       child: Column(
         children: [
-          GestureDetector(onTap: spec.onToggle, child: const Text('toggle', style: TextStyle(fontSize: 8))),
+          GestureDetector(
+            onTap: spec.onToggle,
+            child: const Text('toggle', style: TextStyle(fontSize: 8)),
+          ),
           for (var i = 0; i < spec.items.length; i++)
             GestureDetector(
               onTap: () => spec.onTap(i),
-              child: Text('side:${spec.items[i].label}${i == spec.selectedIndex ? '*' : ''}', style: const TextStyle(fontSize: 8)),
+              child: Text(
+                'side:${spec.items[i].label}${i == spec.selectedIndex ? '*' : ''}',
+                style: const TextStyle(fontSize: 8),
+              ),
             ),
           const Spacer(),
           ?spec.accessory,
@@ -80,9 +86,17 @@ abstract final class TestChrome {
     tabsInTopStrip: true,
   );
 
-  static Widget _frame(BuildContext context, AdaptiveAccessorySpec spec, Widget accessory) {
+  static Widget _frame(
+    BuildContext context,
+    AdaptiveAccessorySpec spec,
+    Widget accessory,
+  ) {
     lastAccessorySpec = spec;
-    return DecoratedBox(key: const ValueKey<String>('accessory frame'), decoration: const BoxDecoration(color: Color(0xFF444444)), child: accessory);
+    return DecoratedBox(
+      key: const ValueKey<String>('accessory frame'),
+      decoration: const BoxDecoration(color: Color(0xFF444444)),
+      child: accessory,
+    );
   }
 
   static AdaptiveChrome build({bool? centerTitle}) => AdaptiveChrome(
@@ -126,37 +140,52 @@ abstract final class TestChrome {
     return Text('title:${spec.title}', style: const TextStyle(fontSize: 8));
   }
 
-  static Widget _back(BuildContext context, AdaptiveBackButtonSpec spec) => GestureDetector(
-    onTap: spec.onPressed,
-    child: SizedBox.square(
-      dimension: 44,
-      child: Center(child: Text(spec.style == AdaptiveBackButtonStyle.close ? 'close' : 'back', style: const TextStyle(fontSize: 8))),
-    ),
-  );
-
-  static Widget _actions(BuildContext context, AdaptiveActionsSpec spec) => spec.overflow
-      ? Builder(
-          builder: (anchor) => GestureDetector(
-            onTap: () => spec.showOverflow!(anchor),
-            child: const SizedBox.square(dimension: 44, child: Center(child: Text('more', style: TextStyle(fontSize: 8)))),
-          ),
-        )
-      : Flex(
-    direction: spec.axis,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final action in spec.actions)
-        Builder(
-          builder: (anchor) => GestureDetector(
-            onTap: () => spec.onPressed(action, anchor),
-            child: SizedBox.square(
-              dimension: 44,
-              child: Center(child: Text('action:${action.title}', style: const TextStyle(fontSize: 8))),
+  static Widget _back(BuildContext context, AdaptiveBackButtonSpec spec) =>
+      GestureDetector(
+        onTap: spec.onPressed,
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: Text(
+              spec.style == AdaptiveBackButtonStyle.close ? 'close' : 'back',
+              style: const TextStyle(fontSize: 8),
             ),
           ),
         ),
-    ],
-  );
+      );
+
+  static Widget _actions(BuildContext context, AdaptiveActionsSpec spec) =>
+      spec.overflow
+      ? Builder(
+          builder: (anchor) => GestureDetector(
+            onTap: () => spec.showOverflow!(anchor),
+            child: const SizedBox.square(
+              dimension: 44,
+              child: Center(child: Text('more', style: TextStyle(fontSize: 8))),
+            ),
+          ),
+        )
+      : Flex(
+          direction: spec.axis,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final action in spec.actions)
+              Builder(
+                builder: (anchor) => GestureDetector(
+                  onTap: () => spec.onPressed(action, anchor),
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: Center(
+                      child: Text(
+                        'action:${action.title}',
+                        style: const TextStyle(fontSize: 8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
 }
 
 /// An app with custom chrome: a tab layout of [tabCount] tabs, each with a
@@ -174,7 +203,17 @@ class TabsFixture {
     this.accessory,
     this.pageColor,
     this.extendBody = false,
+    this.tabsWithoutBar = const <int>{},
+    this.pausesHiddenTabs = false,
   });
+
+  /// Whether the tabs that are not selected have their tickers off, as apps
+  /// that wrap each tab in a `TickerMode` do. An `IndexedStack` alone keeps
+  /// them running.
+  final bool pausesHiddenTabs;
+
+  /// The tabs whose first page has no bar of its own (`appBar: null`).
+  final Set<int> tabsWithoutBar;
 
   /// Whether the pages run their body under the side chrome.
   final bool extendBody;
@@ -194,7 +233,10 @@ class TabsFixture {
   final SystemVerticalBarEdge? debugVerticalBarEdge;
 
   final root = GlobalKey<NavigatorState>();
-  late final navigators = List.generate(tabCount, (_) => GlobalKey<NavigatorState>());
+  late final navigators = List.generate(
+    tabCount,
+    (_) => GlobalKey<NavigatorState>(),
+  );
   final selected = ValueNotifier<int>(0);
   final tabBarHidden = ValueNotifier<bool>(false);
   final _paddings = <String, EdgeInsets>{};
@@ -203,10 +245,21 @@ class TabsFixture {
   EdgeInsets paddingOf(String title) => _paddings[title]!;
   double insetOf(String title) => _insets[title]!;
 
-  Widget pageWidget(String title, {AdaptiveBackButtonStyle style = AdaptiveBackButtonStyle.back}) => AdaptiveScaffold(
+  Widget pageWidget(
+    String title, {
+    AdaptiveBackButtonStyle style = AdaptiveBackButtonStyle.back,
+    bool hasBar = true,
+  }) => AdaptiveScaffold(
     backgroundColor: pageColor,
     extendBodyBehindVerticalBar: extendBody,
-    appBar: AdaptiveAppBar(title: title, actions: actions, chromeData: chromeData, backButtonStyle: style),
+    appBar: hasBar
+        ? AdaptiveAppBar(
+            title: title,
+            actions: actions,
+            chromeData: chromeData,
+            backButtonStyle: style,
+          )
+        : null,
     body: Builder(
       builder: (context) {
         _paddings[title] = MediaQuery.paddingOf(context);
@@ -216,14 +269,20 @@ class TabsFixture {
     ),
   );
 
-  Route<void> page(String title, {bool fullscreenDialog = false, AdaptiveBackButtonStyle style = AdaptiveBackButtonStyle.back, String? name}) =>
-      MaterialPageRoute<void>(
-        settings: RouteSettings(name: name),
-        fullscreenDialog: fullscreenDialog,
-        builder: (_) => pageWidget(title, style: style),
-      );
+  Route<void> page(
+    String title, {
+    bool fullscreenDialog = false,
+    AdaptiveBackButtonStyle style = AdaptiveBackButtonStyle.back,
+    String? name,
+    bool hasBar = true,
+  }) => MaterialPageRoute<void>(
+    settings: RouteSettings(name: name),
+    fullscreenDialog: fullscreenDialog,
+    builder: (_) => pageWidget(title, style: style, hasBar: hasBar),
+  );
 
-  void push(int tab, String title, {String? name}) => navigators[tab].currentState!.push(page(title, name: name));
+  void push(int tab, String title, {String? name}) =>
+      navigators[tab].currentState!.push(page(title, name: name));
 
   Widget app() => MaterialApp(
     navigatorKey: root,
@@ -238,7 +297,13 @@ class TabsFixture {
       builder: (context, _) => AdaptiveScaffold(
         tabBarHidden: tabBarHidden.value,
         bottomNavigationBar: AdaptiveBottomNavigationBar(
-          items: [for (var i = 0; i < tabCount; i++) AdaptiveNavigationDestination(icon: Icons.circle, label: 'Tab $i')],
+          items: [
+            for (var i = 0; i < tabCount; i++)
+              AdaptiveNavigationDestination(
+                icon: Icons.circle,
+                label: 'Tab $i',
+              ),
+          ],
           selectedIndex: selected.value,
           onTap: (i) => selected.value = i,
           hidesWhenPushed: hidesWhenPushed,
@@ -250,9 +315,18 @@ class TabsFixture {
           index: selected.value,
           children: [
             for (var i = 0; i < tabCount; i++)
-              Navigator(
-                key: navigators[i],
-                onGenerateRoute: (settings) => MaterialPageRoute<void>(settings: settings, builder: (_) => pageWidget('Tab $i')),
+              TickerMode(
+                enabled: !pausesHiddenTabs || i == selected.value,
+                child: Navigator(
+                  key: navigators[i],
+                  onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                    settings: settings,
+                    builder: (_) => pageWidget(
+                      'Tab $i',
+                      hasBar: !tabsWithoutBar.contains(i),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -262,20 +336,21 @@ class TabsFixture {
 }
 
 /// An iPhone Duo as the host sees it: a hinge, and reserved regions.
-FoldableData duo({List<ReservedRegion> regions = const <ReservedRegion>[]}) => FoldableData(
-  capabilities: const FoldableCapabilities(
-    supportLevel: FoldableSupportLevel.available,
-    isFoldable: true,
-    hingeApiPresent: true,
-    regionApiPresent: true,
-    angleUnitVerified: true,
-    strategy: 'test',
-  ),
-  status: HingeStatus.fullyOpen,
-  angleDegrees: 180,
-  regions: regions,
-  displayFeatures: const [],
-);
+FoldableData duo({List<ReservedRegion> regions = const <ReservedRegion>[]}) =>
+    FoldableData(
+      capabilities: const FoldableCapabilities(
+        supportLevel: FoldableSupportLevel.available,
+        isFoldable: true,
+        hingeApiPresent: true,
+        regionApiPresent: true,
+        angleUnitVerified: true,
+        strategy: 'test',
+      ),
+      status: HingeStatus.fullyOpen,
+      angleDegrees: 180,
+      regions: regions,
+      displayFeatures: const [],
+    );
 
 /// A tab accessory with state of its own, like a mini player: a count that
 /// a tap raises, kept as long as its State lives.
@@ -319,17 +394,18 @@ extension CopyWithGlass on AdaptiveChrome {
   );
 
   /// This chrome with other metrics.
-  AdaptiveChrome copyWithMetrics(AdaptiveChromeMetrics metrics) => AdaptiveChrome(
-    tabBarBuilder: tabBarBuilder,
-    titleBuilder: titleBuilder,
-    backButtonBuilder: backButtonBuilder,
-    actionsBuilder: actionsBuilder,
-    barBackgroundBuilder: barBackgroundBuilder,
-    sidebarBuilder: sidebarBuilder,
-    accessoryBuilder: accessoryBuilder,
-    popoverBuilder: popoverBuilder,
-    centerTitle: centerTitle,
-    glass: glass,
-    metrics: metrics,
-  );
+  AdaptiveChrome copyWithMetrics(AdaptiveChromeMetrics metrics) =>
+      AdaptiveChrome(
+        tabBarBuilder: tabBarBuilder,
+        titleBuilder: titleBuilder,
+        backButtonBuilder: backButtonBuilder,
+        actionsBuilder: actionsBuilder,
+        barBackgroundBuilder: barBackgroundBuilder,
+        sidebarBuilder: sidebarBuilder,
+        accessoryBuilder: accessoryBuilder,
+        popoverBuilder: popoverBuilder,
+        centerTitle: centerTitle,
+        glass: glass,
+        metrics: metrics,
+      );
 }
