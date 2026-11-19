@@ -60,6 +60,7 @@ void main() {
   Future<void> pumpPage(
     WidgetTester tester, {
     bool hidesOnScroll = true,
+    bool showsOnlyAtEnds = false,
     bool disableAnimations = false,
     Widget? body,
   }) async {
@@ -76,6 +77,7 @@ void main() {
             title: 'Page',
             useNativeToolbar: true,
             hidesOnScroll: hidesOnScroll,
+            showsOnlyAtEnds: showsOnlyAtEnds,
           ),
           body: body ?? rows(),
         ),
@@ -110,6 +112,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(titleBandShown(tester), 1);
     expect(shown.value, 1);
+  });
+
+  testWidgets('a page that shows its title band only at its ends keeps it '
+      'away while it scrolls back and forth, and brings it back at its top '
+      'and its end', (tester) async {
+    cover(tester);
+    await pumpPage(tester, showsOnlyAtEnds: true);
+    expect(titleBandShown(tester), 1);
+
+    await tester.drag(find.byKey(list), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 0);
+
+    await tester.drag(find.byKey(list), const Offset(0, 40));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 0);
+
+    await tester.drag(find.byKey(list), const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 1);
+    expect(shown.value, 1);
+
+    await tester.drag(find.byKey(list), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 0);
+
+    await tester.drag(find.byKey(list), const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 1);
+  });
+
+  testWidgets('in a reversed list, such as a chat, the title band shows at '
+      'the newest end and the oldest, and stays away in between', (
+    tester,
+  ) async {
+    cover(tester);
+    await pumpPage(
+      tester,
+      showsOnlyAtEnds: true,
+      body: ListView(
+        key: list,
+        reverse: true,
+        children: [
+          for (var i = 0; i < 40; i++) SizedBox(height: 60, child: Text('$i')),
+        ],
+      ),
+    );
+    expect(titleBandShown(tester), 1);
+
+    await tester.drag(find.byKey(list), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 0);
+
+    await tester.drag(find.byKey(list), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 0);
+
+    await tester.drag(find.byKey(list), const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 1);
+
+    await tester.drag(find.byKey(list), const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(titleBandShown(tester), 1);
   });
 
   testWidgets('a page that keeps its bar tells so as it scrolls on', (

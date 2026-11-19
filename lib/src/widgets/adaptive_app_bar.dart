@@ -42,6 +42,7 @@ class AdaptiveAppBar {
     this.automaticallyImplyLeading = true,
     this.showsBackdrop = true,
     this.hidesOnScroll = true,
+    this.showsOnlyAtEnds = false,
     this.showsHairline = true,
     this.backdropColor,
     this.chromeData,
@@ -138,6 +139,12 @@ class AdaptiveAppBar {
   /// follow keeps the bar, as moving it would leave a gap above that header.
   final bool hidesOnScroll;
 
+  /// Whether a bar that [hidesOnScroll] comes back only at either end of the
+  /// page, rather than as soon as the page scrolls back. For a page read
+  /// back and forth, such as a chat, where the bar would otherwise keep
+  /// coming back over what is being read.
+  final bool showsOnlyAtEnds;
+
   /// Whether the bar's background ends in a hairline once content scrolls
   /// under it. Off for a page that docks part of its own header right below
   /// the bar, which then reads as part of the bar and draws the line below
@@ -174,6 +181,7 @@ class AdaptiveAppBar {
     bool? automaticallyImplyLeading,
     bool? showsBackdrop,
     bool? hidesOnScroll,
+    bool? showsOnlyAtEnds,
     bool? showsHairline,
     Color? backdropColor,
     Object? chromeData,
@@ -197,6 +205,7 @@ class AdaptiveAppBar {
           automaticallyImplyLeading ?? this.automaticallyImplyLeading,
       showsBackdrop: showsBackdrop ?? this.showsBackdrop,
       hidesOnScroll: hidesOnScroll ?? this.hidesOnScroll,
+      showsOnlyAtEnds: showsOnlyAtEnds ?? this.showsOnlyAtEnds,
       showsHairline: showsHairline ?? this.showsHairline,
       backdropColor: backdropColor ?? this.backdropColor,
       chromeData: chromeData ?? this.chromeData,

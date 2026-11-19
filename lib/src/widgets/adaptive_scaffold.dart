@@ -400,6 +400,10 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
   /// its last build: only then does the band move with the scrolling.
   bool _titleBandHides = false;
 
+  /// Whether the title band comes back only at either end of the page (see
+  /// [AdaptiveAppBar.showsOnlyAtEnds]).
+  bool _titleBandAtEndsOnly = false;
+
   /// How far the page has scrolled in the direction it is going, and that
   /// direction.
   double _travel = 0;
@@ -467,7 +471,9 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
   /// Moves the iPhone Duo's title band out of the way as soon as the page
   /// scrolls on, and back as soon as it scrolls back or reaches its top. The
   /// bounce at either end moves nothing, and nor does content that does not
-  /// run under the band.
+  /// run under the band. A page that shows it only at its ends brings it
+  /// back at its top and its end, and moves it away whichever way it
+  /// scrolls in between.
   void _followScroll(
     ScrollMetrics metrics,
     double delta, {
@@ -484,6 +490,18 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
       _showTitleBand(true);
       return;
     }
+    if (_titleBandAtEndsOnly) {
+      if (metrics.extentAfter <= 0) {
+        _showTitleBand(true);
+        return;
+      }
+      _travel += delta.abs();
+      if (_travel > 4) {
+        _travel = 0;
+        _showTitleBand(false);
+      }
+      return;
+    }
     if (metrics.pixels > metrics.maxScrollExtent) return;
     final on = metrics.axisDirection == AxisDirection.up
         ? delta < 0
@@ -498,10 +516,14 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
   }
 
   void _showTitleBand(bool shown) {
+    // A band that has just started to move the other way still reads its
+    // old value, and turns back.
+    final status = _titleBand.status;
     if (shown
-        ? _titleBand.status == AnimationStatus.forward || _titleBand.value == 1
-        : _titleBand.status == AnimationStatus.reverse ||
-              _titleBand.value == 0) {
+        ? status == AnimationStatus.forward ||
+              (_titleBand.value == 1 && status != AnimationStatus.reverse)
+        : status == AnimationStatus.reverse ||
+              (_titleBand.value == 0 && status != AnimationStatus.forward)) {
       return;
     }
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
@@ -515,8 +537,9 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
 
   /// Whether this page shows its title in the iPhone Duo's title band; a
   /// page that does not keeps the band in place.
-  void _titleBandFollows(bool follows) {
+  void _titleBandFollows(bool follows, {required bool atEndsOnly}) {
     _titleBandHides = follows;
+    _titleBandAtEndsOnly = atEndsOnly;
     if (follows || _titleBand.value == 1) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_titleBandHides) _titleBand.value = 1;
@@ -979,6 +1002,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
             (widget.appBar?.hidesOnScroll ?? true) &&
             (widget.appBar?.title != null ||
                 widget.appBar?.titleWidget != null),
+        atEndsOnly: widget.appBar?.showsOnlyAtEnds ?? false,
       );
       // The fixed toolbar's background comes in as the content scrolls under
       // it, and so does that of the title band a page in a column of a split
@@ -1630,7 +1654,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
     final titleBand =
         (inBarPose || (pose != null && inColumn)) &&
         (appBar?.hidesOnScroll ?? true);
-    _titleBandFollows(titleBand);
+    _titleBandFollows(titleBand, atEndsOnly: appBar?.showsOnlyAtEnds ?? false);
     body = NotificationListener<Notification>(
       onNotification: _trackScrollEdge,
       child: body,
