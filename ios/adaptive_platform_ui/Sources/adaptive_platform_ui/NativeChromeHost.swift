@@ -210,13 +210,15 @@ final class NativeChromeHost: NSObject {
             while i + Self.stride <= count {
                 let id = Int64(values[i])
                 if let slot = slots[id] {
-                    reorder = slot.apply(values, at: i, in: root.bounds) || reorder
+                    let changed = slot.apply(values, at: i, in: root.bounds)
+                    reorder = changed || reorder
                 }
                 i += Self.stride
             }
         }
         if reorder {
-            for slot in slots.values.sorted(by: { $0.z < $1.z }) {
+            let sortedSlots = slots.values.sorted { $0.z < $1.z }
+            for slot in sortedSlots {
                 root.bringSubviewToFront(slot.clipView)
             }
         }
@@ -241,7 +243,8 @@ final class NativeChromeHost: NSObject {
         Self.keepLast(in: host)
         observeFrames(of: host)
         self.root = root
-        for slot in slots.values.sorted(by: { $0.z < $1.z }) {
+        let sortedSlots = slots.values.sorted { $0.z < $1.z }
+        for slot in sortedSlots {
             root.addSubview(slot.clipView)
         }
         return root
@@ -273,10 +276,11 @@ final class NativeChromeHost: NSObject {
             }
             let hosted = slot.hosted
             let local = root.convert(point, to: hosted)
-            let hit = if let region = slot.platformView as? ChromeHitRegion {
-                region.chromeHitTest(local, with: event)
+            let hit: UIView?
+            if let region = slot.platformView as? ChromeHitRegion {
+                hit = region.chromeHitTest(local, with: event)
             } else {
-                hosted.hitTest(local, with: event)
+                hit = hosted.hitTest(local, with: event)
             }
             if let hit { return hit }
         }
@@ -294,10 +298,20 @@ final class NativeChromeHost: NSObject {
     private var touchRegions: [CGRect] = []
 
     private static func rects(_ data: FlutterStandardTypedData) -> [CGRect] {
-        let values = data.data.withUnsafeBytes { Array($0.bindMemory(to: Double.self)) }
-        return Swift.stride(from: 0, to: values.count - 3, by: 4).map { i in
-            CGRect(x: values[i], y: values[i + 1], width: values[i + 2] - values[i], height: values[i + 3] - values[i + 1])
+        let values: [Double] = data.data.withUnsafeBytes { Array($0.bindMemory(to: Double.self)) }
+        guard values.count >= 4 else { return [] }
+        var result: [CGRect] = []
+        result.reserveCapacity(values.count / 4)
+        var i = 0
+        while i + 3 < values.count {
+            let x = values[i]
+            let y = values[i + 1]
+            let w = values[i + 2] - x
+            let h = values[i + 3] - y
+            result.append(CGRect(x: x, y: y, width: w, height: h))
+            i += 4
         }
+        return result
     }
 
     private static var hookedClasses = Set<ObjectIdentifier>()
@@ -376,35 +390,50 @@ private final class NativeChromeSlot {
     func apply(
         _ values: UnsafeBufferPointer<Float64>, at offset: Int, in rootBounds: CGRect
     ) -> Bool {
-        func value(_ index: Int) -> CGFloat { CGFloat(values[offset + index]) }
         let anchored = platformView as? ChromeWindowAnchored
         let flags = Int(values[offset + 27])
-        interactive = flags & NativeChromeHost.interactiveFlag != 0
-        if flags & NativeChromeHost.hiddenFlag != 0 {
+        interactive = (flags & NativeChromeHost.interactiveFlag) != 0
+        if (flags & NativeChromeHost.hiddenFlag) != 0 {
             clipView.isHidden = true
             setPlaceholder(nil, of: anchored)
             return false
         }
 
-        let placeholderSize = CGSize(width: value(1), height: value(2))
-        let size = anchored == nil ? placeholderSize : rootBounds.size
+        let placeholderWidth = CGFloat(values[offset + 1])
+        let placeholderHeight = CGFloat(values[offset + 2])
+        let placeholderSize = CGSize(width: placeholderWidth, height: placeholderHeight)
+        let size: CGSize = anchored == nil ? placeholderSize : rootBounds.size
         if transformView.bounds.size != size {
             transformView.bounds = CGRect(origin: .zero, size: size)
         }
-        let matrix = CATransform3D(
-            m11: value(3), m12: value(4), m13: value(5), m14: value(6),
-            m21: value(7), m22: value(8), m23: value(9), m24: value(10),
-            m31: value(11), m32: value(12), m33: value(13), m34: value(14),
-            m41: value(15), m42: value(16), m43: value(17), m44: value(18)
-        )
+
+        var matrix = CATransform3DIdentity
+        matrix.m11 = CGFloat(values[offset + 3])
+        matrix.m12 = CGFloat(values[offset + 4])
+        matrix.m13 = CGFloat(values[offset + 5])
+        matrix.m14 = CGFloat(values[offset + 6])
+        matrix.m21 = CGFloat(values[offset + 7])
+        matrix.m22 = CGFloat(values[offset + 8])
+        matrix.m23 = CGFloat(values[offset + 9])
+        matrix.m24 = CGFloat(values[offset + 10])
+        matrix.m31 = CGFloat(values[offset + 11])
+        matrix.m32 = CGFloat(values[offset + 12])
+        matrix.m33 = CGFloat(values[offset + 13])
+        matrix.m34 = CGFloat(values[offset + 14])
+        matrix.m41 = CGFloat(values[offset + 15])
+        matrix.m42 = CGFloat(values[offset + 16])
+        matrix.m43 = CGFloat(values[offset + 17])
+        matrix.m44 = CGFloat(values[offset + 18])
+
         let clip: CGRect
         if values[offset + 20] != 0 {
-            clip = CGRect(
-                x: value(21), y: value(22),
-                width: value(23) - value(21), height: value(24) - value(22)
-            )
+            let clipX = CGFloat(values[offset + 21])
+            let clipY = CGFloat(values[offset + 22])
+            let clipMaxX = CGFloat(values[offset + 23])
+            let clipMaxY = CGFloat(values[offset + 24])
+            clip = CGRect(x: clipX, y: clipY, width: clipMaxX - clipX, height: clipMaxY - clipY)
             clipView.clipsToBounds = true
-            clipView.layer.cornerRadius = value(25)
+            clipView.layer.cornerRadius = CGFloat(values[offset + 25])
         } else {
             clip = rootBounds
             clipView.clipsToBounds = false
@@ -412,16 +441,18 @@ private final class NativeChromeSlot {
         }
         clipView.frame = clip
         transformView.layer.position = .zero
-        transformView.layer.transform = CATransform3DConcat(
-            anchored == nil ? matrix : CATransform3DIdentity,
-            CATransform3DMakeTranslation(-clip.minX, -clip.minY, 0)
-        )
+        let baseTransform = anchored == nil ? matrix : CATransform3DIdentity
+        let translation = CATransform3DMakeTranslation(-clip.minX, -clip.minY, 0)
+        transformView.layer.transform = CATransform3DConcat(baseTransform, translation)
+
         if anchored != nil {
-            let shown = Self.rect(CGRect(origin: .zero, size: placeholderSize), through: matrix)
-                .intersection(clip)
-            setPlaceholder(shown.isNull || shown.isEmpty ? nil : shown, of: anchored)
+            let box = CGRect(origin: .zero, size: placeholderSize)
+            let transformed = Self.rect(box, through: matrix)
+            let shown = transformed.intersection(clip)
+            let nextPlaceholder: CGRect? = (shown.isNull || shown.isEmpty) ? nil : shown
+            setPlaceholder(nextPlaceholder, of: anchored)
         }
-        clipView.alpha = value(19)
+        clipView.alpha = CGFloat(values[offset + 19])
         applyDim(Int(values[offset + 28]))
         clipView.isHidden = false
 
@@ -440,12 +471,16 @@ private final class NativeChromeSlot {
         dimLayer.isHidden = false
         dimLayer.frame = transformView.bounds
         dimLayer.fillColor = UIColor(argb: argb).cgColor
-        let anchoredPath = platformView is ChromeWindowAnchored
-            ? placeholder.map { UIBezierPath(roundedRect: $0, cornerRadius: min($0.width, $0.height) / 2) }
-            : nil
-        let path = (platformView as? ChromeDimmable)?.chromeDimPath()
-            ?? anchoredPath
-            ?? UIBezierPath(rect: transformView.bounds)
+
+        let path: UIBezierPath
+        if let customPath = (platformView as? ChromeDimmable)?.chromeDimPath() {
+            path = customPath
+        } else if platformView is ChromeWindowAnchored, let rect = placeholder {
+            let radius = min(rect.width, rect.height) / 2
+            path = UIBezierPath(roundedRect: rect, cornerRadius: radius)
+        } else {
+            path = UIBezierPath(rect: transformView.bounds)
+        }
         dimLayer.path = path.cgPath
     }
 
@@ -460,21 +495,33 @@ private final class NativeChromeSlot {
         if CATransform3DIsAffine(matrix) {
             return rect.applying(CATransform3DGetAffineTransform(matrix))
         }
-        let corners = [
-            CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
-            CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY),
-        ].map { p -> CGPoint in
-            let w = p.x * matrix.m14 + p.y * matrix.m24 + matrix.m44
-            return CGPoint(
-                x: (p.x * matrix.m11 + p.y * matrix.m21 + matrix.m41) / w,
-                y: (p.x * matrix.m12 + p.y * matrix.m22 + matrix.m42) / w
-            )
+        let sourceCorners: [CGPoint] = [
+            CGPoint(x: rect.minX, y: rect.minY),
+            CGPoint(x: rect.maxX, y: rect.minY),
+            CGPoint(x: rect.minX, y: rect.maxY),
+            CGPoint(x: rect.maxX, y: rect.maxY),
+        ]
+        var minX = CGFloat.greatestFiniteMagnitude
+        var minY = CGFloat.greatestFiniteMagnitude
+        var maxX = -CGFloat.greatestFiniteMagnitude
+        var maxY = -CGFloat.greatestFiniteMagnitude
+
+        for p in sourceCorners {
+            let wx: CGFloat = p.x * matrix.m14
+            let wy: CGFloat = p.y * matrix.m24
+            let w: CGFloat = wx + wy + matrix.m44
+
+            let tx: CGFloat = (p.x * matrix.m11) + (p.y * matrix.m21) + matrix.m41
+            let ty: CGFloat = (p.x * matrix.m12) + (p.y * matrix.m22) + matrix.m42
+            let x: CGFloat = tx / w
+            let y: CGFloat = ty / w
+
+            if x < minX { minX = x }
+            if y < minY { minY = y }
+            if x > maxX { maxX = x }
+            if y > maxY { maxY = y }
         }
-        let xs = corners.map(\.x), ys = corners.map(\.y)
-        return CGRect(
-            x: xs.min()!, y: ys.min()!,
-            width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!
-        )
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 }
 
