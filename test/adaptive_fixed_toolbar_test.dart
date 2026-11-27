@@ -127,4 +127,40 @@ void main() {
 
     expect(find.byIcon(Icons.my_location), findsNothing);
   });
+
+  testWidgets(
+    'a dialog over a nested navigator leaves the pages inside it alone',
+    (tester) async {
+      usePhone(tester);
+      final nav = GlobalKey<NavigatorState>();
+      var builds = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          builder: (context, child) =>
+              AdaptiveToolbarHost(debugFold: forcedChrome(), child: child!),
+          home: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) {
+                builds++;
+                return mapPage();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final before = builds;
+
+      showDialog<void>(
+        context: nav.currentContext!,
+        builder: (_) => const SizedBox.shrink(),
+      );
+      await tester.pumpAndSettle();
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      expect(builds, before);
+    },
+  );
 }

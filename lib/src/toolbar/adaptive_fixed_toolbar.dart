@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../utils/enclosing_route.dart';
 import '../widgets/adaptive_app_bar.dart';
 import 'toolbar_registry.dart';
 
@@ -60,7 +61,7 @@ class _AdaptiveFixedToolbarState extends State<AdaptiveFixedToolbar> {
     final enclosingRoutes = <ModalRoute<Object?>>[];
     var outer = navigator?.context;
     while (outer != null) {
-      final route = ModalRoute.of(outer);
+      final route = enclosingRouteOf(outer);
       if (route == null) break;
       enclosingRoutes.add(route);
       outer = outer.findAncestorStateOfType<NavigatorState>()?.context;

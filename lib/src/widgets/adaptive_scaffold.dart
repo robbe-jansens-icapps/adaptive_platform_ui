@@ -24,6 +24,7 @@ import 'adaptive_split_view.dart';
 import 'ios26/ios26_scaffold.dart';
 import '../toolbar/toolbar_chrome_scope.dart';
 import '../toolbar/toolbar_registry.dart';
+import '../utils/enclosing_route.dart';
 import '../utils/outside_layout.dart';
 import '../utils/size_reporter.dart';
 import 'material_tab_accessory.dart';
@@ -764,7 +765,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold>
     final enclosingRoutes = <ModalRoute<Object?>>[];
     var outer = navigator?.context;
     while (outer != null) {
-      final route = ModalRoute.of(outer);
+      final route = enclosingRouteOf(outer);
       if (route == null) break;
       enclosingRoutes.add(route);
       outer = outer.findAncestorStateOfType<NavigatorState>()?.context;
@@ -2415,7 +2416,7 @@ class _TabsLeaveWhenPushed extends StatelessWidget {
       }
       final outer = navigator?.context;
       if (outer == null) return false;
-      route = ModalRoute.of(outer);
+      route = enclosingRouteOf(outer);
       navigator = outer.findAncestorStateOfType<NavigatorState>();
     }
     return false;

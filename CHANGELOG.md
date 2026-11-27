@@ -7,6 +7,7 @@
 ## [Blue Bike fork]
 Changes on top of the vendored 1.0.2 release (forked from 1.0.1).
 
+* **FIX**: A dialog or sheet opened over a tab layout no longer rebuilds every page in its tabs. A page's toolbar looked up the routes around its navigator from that navigator, which made the navigator rebuild all the pages it holds whenever such a route stopped or started being the one in front; the lookup now starts just above the navigator
 * **FIX**: A page popped or pushed in a tab just as that tab goes out of sight, as an app does when a link jumps to another tab after closing what was open, no longer leaves its bar half faded over the next tab for good. An app that turns off the tickers of its hidden tabs (a `TickerMode` around each) stops the page's transition there, and the bar's blend followed that transition: it now carries on as a short crossfade to the page in front once the moving page is out of sight
 * **NEW**: `AdaptiveAppBar.showsOnlyAtEnds`: on the iPhone Duo, a title band that moves out of the way as the page scrolls comes back only at either end of the page, rather than as soon as it scrolls back, and moves away whichever way it scrolls in between. For a page read back and forth, such as a chat (a reversed list too), where the band kept coming back over what was being read
 * **FIX**: iPhone Duo: the title band turns back when the page asks for it while it has only just started to move the other way, rather than finishing the move: within one drag from the end of a page back to its top, it stayed away at the top
